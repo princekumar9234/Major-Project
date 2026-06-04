@@ -1,0 +1,79 @@
+// ============================================
+// User Model - DarkBot
+// ============================================
+
+const mongoose = require('mongoose');
+const bcrypt = require('bcryptjs');
+
+const userSchema = new mongoose.Schema({
+    name: {
+        type: String,
+        required: [true, 'Name is required'],
+        trim: true,
+        minlength: [2, 'Name must be at least 2 characters'],
+        maxlength: [50, 'Name must be less than 50 characters']
+    },
+    email: {
+        type: String,
+        required: [true, 'Email is required'],
+        unique: true,
+        lowercase: true,
+        trim: true,
+        match: [/^\w+([.-]?\w+)*@\w+([.-]?\w+)*(\.\w{2,3})+$/, 'Please enter a valid email']
+    },
+    password: {
+        type: String,
+        required: false,          // optional for OAuth users
+        minlength: [6, 'Password must be at least 6 characters']
+    },
+    oauthProvider: {
+        type: String,
+        enum: ['google', 'github', 'twitter', null],
+        default: null
+    },
+    avatar: {
+        type: String,
+        default: ''
+    },
+    preferences: {
+        theme: {
+            type: String,
+            enum: ['light', 'dark', 'system'],
+            default: 'dark'
+        },
+        accentColor: {
+            type: String,
+            default: '#8b5cf6' // Purple accent
+        },
+        aiProvider: {
+            type: String,
+            enum: ['openai', 'gemini'],
+            default: 'gemini'
+        }
+    },
+    createdAt: {
+        type: Date,
+        default: Date.now
+    }
+});
+
+// Hash password before saving (skip if OAuth user or password unchanged)
+userSchema.pre('save', async function () {
+    if (!this.password || !this.isModified('password')) return;
+    const salt = await bcrypt.genSalt(12);
+    this.password = await bcrypt.hash(this.password, salt);
+});
+
+// Compare entered password with hashed password
+userSchema.methods.comparePassword = async function (enteredPassword) {
+    return await bcrypt.compare(enteredPassword, this.password);
+};
+
+// Return user without password
+userSchema.methods.toJSON = function () {
+    const user = this.toObject();
+    delete user.password;
+    return user;
+};
+
+module.exports = mongoose.model('User', userSchema);
